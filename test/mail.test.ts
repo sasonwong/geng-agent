@@ -217,6 +217,25 @@ test("attachments land in /files and oversized ones are named, not fetched", () 
   );
 });
 
+test("an empty attachment is a zero-byte file, not one that was too big", () => {
+  const f = fixture();
+  const result = accept(
+    f.mail({
+      attachments: [{ name: "empty.txt", bytes: 0, content: "" }],
+    }),
+    loadMailConfig(f.root)!,
+    f.root,
+    () => {},
+  );
+  const id = (result as { id: string }).id;
+  const written = JSON.parse(readFileSync(mailFile(f.paths.mail, id), "utf8"));
+  assert.equal(written.attachments[0].id, "F1", "空附件也是一个能取的文件");
+  assert.equal(written.attachments[0].note, undefined);
+  const files = readdirSync(f.paths.filesDir);
+  assert.equal(files.length, 1);
+  assert.equal(readFileSync(join(f.paths.filesDir, files[0] as string)).length, 0);
+});
+
 test("a mail with no subject and no body still says something", () => {
   const f = fixture();
   const result = accept(

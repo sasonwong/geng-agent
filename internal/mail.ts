@@ -159,7 +159,9 @@ export function parseIngest(raw: unknown): Ingest | null {
         .map((a) => ({
           name: asString(a.name) || undefined,
           bytes: typeof a.bytes === "number" ? a.bytes : undefined,
-          content: asString(a.content) || undefined,
+          // "" is a real zero-byte attachment (the Worker's base64 of nothing); only a
+          // missing field means it was too big to carry.
+          content: typeof a.content === "string" ? a.content : undefined,
         }))
     : [];
   const date = asString(o.date);
