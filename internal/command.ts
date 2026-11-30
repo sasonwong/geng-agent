@@ -87,11 +87,13 @@ export function buildCommand(
     // a writable layer would also be gone at exit, but until then it could rewrite `pi`, the
     // credential helper and `/etc/gitconfig`, which is the channel this round gets its
     // tokens through. So the writable places are named, few, and capped: /work (disk, in the
-    // backup), and two tmpfs that only ever hold the round's own scratch.
+    // backup), and three tmpfs that only ever hold the round's own scratch.
     //
     // Everything a tmpfs can hold comes out of the same `container.memory`, and those pages
-    // cannot be reclaimed, so the three caps together stay under a third of it — a runaway
-    // cache should hit ENOSPC in a scratch dir, not OOM the round that is using the model.
+    // cannot be reclaimed, so the three caps (512 + 128 + 32 MB) are fixed and add up to
+    // under a third of the default 2g — a runaway cache should hit ENOSPC in a scratch dir,
+    // not OOM the round that is using the model. A smaller `container.memory` is allowed by
+    // `policy.ts` and would break that arithmetic; nothing checks it.
     "--read-only",
     "--tmpfs",
     "/tmp:rw,nosuid,size=512m",
