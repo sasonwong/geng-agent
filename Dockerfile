@@ -3,10 +3,10 @@
 # place where "one less runtime" is worth a build stage.
 FROM node:24-slim AS packages
 # 这一层装的是「用 pi 装好的扩展包」，不是 pi 本体；但装出来的目录格式由 pi 的版本
-# 决定，最终镜像里跑的是下面 PI_VERSION 那个二进制。两个版本漂移时，1.5.0 的 pi 会
+# 决定，最终镜像里跑的是下面 PI_VERSION 那个二进制。两个版本漂移时，旧版 pi 会
 # 读不懂一个更新版 pi 写下的 ~/.pi/agent/npm，而报错发生在第一次醒来，不是构建时。
 # 两处 ARG 默认值必须一致（test/dockerfile.test.ts 钉着）。
-ARG PI_VERSION=1.5.0
+ARG PI_VERSION=1.7.0
 ARG NPM_REGISTRY=https://registry.npmjs.org
 RUN npm config set registry "$NPM_REGISTRY" \
   && npm config set fetch-retries 5 \
@@ -94,7 +94,7 @@ RUN chmod 0755 /usr/local/bin/geng-cnb-credential \
 # there is no npm, no package manager and no second copy of a JS runtime to keep patched.
 # 和上面 packages 那一层的 ARG 必须一致。旧写法把 PI_SHA256 默认成空字符串再
 # `if [ -n ... ]`，等于默认根本不校验，却写着「pinned like gh」。
-ARG PI_VERSION=1.5.0
+ARG PI_VERSION=1.7.0
 RUN set -eux; \
   case "$(dpkg --print-architecture)" in \
     amd64) arch=x64 ;; \
