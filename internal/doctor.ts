@@ -45,6 +45,23 @@ function hasCmd(cmd: string): boolean {
   }
 }
 
+/** null when the daemon answers; otherwise the one line that says why not.
+ *
+ * `command -v docker` is not the question: the binary sits there while the socket says
+ * EACCES, and every waking in between ends in `start-failed`. A check that only looks
+ * for the command is green exactly when the thing it guards is broken. */
+export function dockerFailure(): string | null {
+  try {
+    execFileSync("docker", ["info"], { stdio: ["ignore", "ignore", "pipe"], timeout: 10_000, encoding: "utf8" });
+    return null;
+  } catch (err) {
+    const e = err as { code?: string; stderr?: string; message?: string };
+    if (e.code === "ENOENT") return "没装 docker";
+    const first = (e.stderr ?? "").split("\n").find((l) => l.trim() !== "");
+    return (first ?? e.message ?? "docker info 失败").trim();
+  }
+}
+
 interface V4Range {
   low: number;
   high: number;
@@ -389,7 +406,11 @@ export function checkInstance(root: string, instance: string, fix: boolean): Che
   const ident = gitIdentity(envVars, gh.app?.appId ?? "");
   checks.push({ name: "提交身份", ok: ident.ok, warnOnly: ident.missing, detail: ident.detail });
 
-  checks.push({ name: "docker", ok: hasCmd("docker"), detail: "每一轮醒来是一个容器" });
+  // The command existing says nothing about the socket answering, and the gap between the
+  // two is silent: containers end in EACCES, every round records start-failed, and this
+  // line said ok the whole time.
+  const dockerWhy = dockerFailure();
+  checks.push({ name: "docker", ok: dockerWhy === null, detail: dockerWhy ?? "每一轮醒来是一个容器" });
   {
     const allowAllNames = policy.container.proxyAllow.includes("*");
     const chain = chainFrom(policy.container.proxyChain);
