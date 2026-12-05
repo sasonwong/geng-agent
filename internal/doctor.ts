@@ -36,15 +36,6 @@ export interface Check {
   warnOnly?: boolean;
 }
 
-function hasCmd(cmd: string): boolean {
-  try {
-    execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** null when the daemon answers; otherwise the one line that says why not.
  *
  * `command -v docker` is not the question: the binary sits there while the socket says
@@ -909,8 +900,12 @@ async function probe(root: string, instance: string): Promise<Check[]> {
   const policy = loadPolicy(o.policy);
   const checks: Check[] = [];
 
-  if (!hasCmd("docker")) {
-    checks.push({ name: "容器探针", ok: false, detail: "没有 docker" });
+  // Same gap as the "docker" line above: with the socket refusing, `docker run` here fails
+  // with the daemon's one useful line, which nothing then prints — the checks below fail
+  // one by one saying "探针没数出来", and the reason is thrown away.
+  const dockerWhy = dockerFailure();
+  if (dockerWhy !== null) {
+    checks.push({ name: "容器探针", ok: false, detail: dockerWhy });
     return checks;
   }
 
