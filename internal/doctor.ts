@@ -14,6 +14,7 @@ import { chainFrom } from "./proxy.ts";
 import { makeJwt, readGhApp } from "./ghapp.ts";
 import { MODEL_KEY_VARS, modelKeyFile, modelUpstream, readChain, readModelKey, readProviders } from "./model.ts";
 import { buildCommand, listSessionFiles } from "./command.ts";
+import { DOCKER_TIMEOUT_MS } from "./docker.ts";
 import { socketPath } from "./book.ts";
 import { CHANNELS } from "./channels/index.ts";
 import { makePaths } from "./paths.ts";
@@ -36,12 +37,20 @@ export interface Check {
   warnOnly?: boolean;
 }
 
-function hasCmd(cmd: string): boolean {
+/** null when the daemon answers; otherwise the one line that says why not.
+ *
+ * `command -v docker` is not the question: the binary sits there while the socket says
+ * EACCES, and every waking in between ends in `start-failed`. A check that only looks
+ * for the command is green exactly when the thing it guards is broken. */
+export function dockerFailure(): string | null {
   try {
-    execFileSync("sh", ["-c", `command -v ${cmd}`], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
+    execFileSync("docker", ["info"], { stdio: ["ignore", "ignore", "pipe"], timeout: DOCKER_TIMEOUT_MS, encoding: "utf8" });
+    return null;
+  } catch (err) {
+    const e = err as { code?: string; stderr?: string; message?: string };
+    if (e.code === "ENOENT") return "没装 docker";
+    const first = (e.stderr ?? "").split("\n").find((l) => l.trim() !== "");
+    return (first ?? e.message ?? "docker info 失败").trim();
   }
 }
 
@@ -389,7 +398,15 @@ export function checkInstance(root: string, instance: string, fix: boolean): Che
   const ident = gitIdentity(envVars, gh.app?.appId ?? "");
   checks.push({ name: "提交身份", ok: ident.ok, warnOnly: ident.missing, detail: ident.detail });
 
-  checks.push({ name: "docker", ok: hasCmd("docker"), detail: "每一轮醒来是一个容器" });
+  // The command existing says nothing about the socket answering, and the gap between the
+  // two is silent: containers end in EACCES, every round records start-failed, and this
+  // line said ok the whole time.
+  const dockerWhy = dockerFailure();
+  checks.push({
+    name: "docker",
+    ok: dockerWhy === null,
+    detail: dockerWhy === null ? "每一轮醒来是一个容器" : `${dockerWhy}——每一轮醒来都是 start-failed`,
+  });
   {
     const allowAllNames = policy.container.proxyAllow.includes("*");
     const chain = chainFrom(policy.container.proxyChain);
@@ -888,8 +905,11 @@ async function probe(root: string, instance: string): Promise<Check[]> {
   const policy = loadPolicy(o.policy);
   const checks: Check[] = [];
 
-  if (!hasCmd("docker")) {
-    checks.push({ name: "容器探针", ok: false, detail: "没有 docker" });
+  // A refused or wedged daemon would otherwise sit out the 90s cap below and then fail as
+  // "the probe did not finish"; the same question is already answered in one word here.
+  const dockerWhy = dockerFailure();
+  if (dockerWhy !== null) {
+    checks.push({ name: "容器探针", ok: false, detail: dockerWhy });
     return checks;
   }
 

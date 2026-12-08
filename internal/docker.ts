@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 
 /**
- * Every `docker` call the daemon makes is a short question to a local daemon. When that
+ * Every `docker` call we make is a short question to a local daemon. When that
  * daemon is wedged, the CLI can wait forever: `image inspect` then freezes the wake
  * packet, `ps`/`kill` freeze orphan cleanup, and `docker kill` freezes a timed-out round.
  * A hung client is not an answer, so there is a hard upper bound on all of them.
