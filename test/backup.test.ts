@@ -146,6 +146,25 @@ test("both rustic snapshot JSON shapes parse", () => {
   assert.equal(old?.[0]?.files, 7);
 });
 
+test("snapshots are sorted by time, not by rustic's group order", () => {
+  // 一个仓库里两组是正常的：重建过的主机会留下第二组，而它可能比第一组旧。
+  // doctor、status、restore 都取「最后一张」当最新——文件顺序不是时间顺序时，
+  // restore 不带 id 会回到重建时那张。
+  const older = { id: "aa", time: "2026-01-02T00:00:00Z", summary: { total_files_processed: 3 } };
+  const newer = { id: "bb", time: "2026-03-04T00:00:00Z", summary: { total_files_processed: 4 } };
+  const list = parseSnapshots(
+    JSON.stringify([
+      { group_key: { hostname: "demo" }, snapshots: [newer] },
+      { group_key: { hostname: "host" }, snapshots: [older] },
+    ]),
+  );
+  assert.deepEqual(
+    list?.map((s) => s.id),
+    ["aa", "bb"],
+    "最后一张要是最新的，不是最后一个组的",
+  );
+});
+
 test("parseSnapshots 把读不出的输出和空列表分开", () => {
   // 旧实现把 JSON 报错和顶层不是数组都吞成 []，于是「读不出」和「零张快照」长得一样。
   assert.equal(parseSnapshots("not json"), null);

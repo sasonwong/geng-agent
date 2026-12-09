@@ -174,7 +174,12 @@ export function parseSnapshots(text: string): Snapshot[] | null {
       id: s.id as string,
       time: s.time ?? "",
       files: s.summary?.total_files_processed ?? s.summary?.files_new ?? 0,
-    }));
+    }))
+    // rustic groups by hostname, and a rebuild leaves a second group whose snapshots can
+    // be older than the first group's. Its file order is not time order, and "the last
+    // one" is read as the latest by doctor, status and restore — so sort, or a restore
+    // with no id goes back to the rebuild's snapshot.
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 }
 
 export interface SnapshotList {
