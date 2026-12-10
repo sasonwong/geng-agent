@@ -166,3 +166,5 @@ RUN mkdir -p /opt/geng/extensions
 WORKDIR /work
 ENTRYPOINT []
 CMD ["pi", "--help"]
+
+# codeowners probe: this comment exists only to test the review rule
