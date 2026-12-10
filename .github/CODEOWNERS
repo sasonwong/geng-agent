@@ -1,0 +1,9 @@
+# 改这里等于改闸，或者改在宿主上跑的东西：只有 owner 批。
+/.github/                     @sasonwong
+/tools/                       @sasonwong
+/package.json                 @sasonwong
+/package-lock.json            @sasonwong
+/Dockerfile                   @sasonwong
+/deploy/*.sh                  @sasonwong
+/deploy/*.service             @sasonwong
+/deploy/checksums.txt         @sasonwong
