@@ -148,11 +148,11 @@ argv、解析和落盘的状态，所以 CI 上不需要这些东西。
 
 ## 谁合并、谁部署
 
-- **合并**：`dev` 要求 1 个 approving review。仓库主人是 `always` bypass——直接推、force-push 都行，
-  `check` 和 review 对他是软的；有写权限的协作者是 `pull_request` bypass——走 PR 合，`check` 必须绿，
-  那 1 个 approval 还得有人给（GitHub 不允许自己批自己的 PR）。机器人不在 bypass 里，所以它的合并
-  请求会被 `405 At least 1 approving review is required` 挡掉：机器人开 PR、人合，这是规则，不是
-  流程疏忽。`main` 只有 owner 能直接推送；其他身份仍然要走 PR。
+- **合并**：`dev` 不要求批准，`check` 绿了就能合。例外是改闸或改宿主上跑的东西：
+  `.github/`、`tools/`、`package.json`、`package-lock.json`、`Dockerfile`、`deploy/*.sh`、
+  `deploy/*.service`、`deploy/checksums.txt` 由 `CODEOWNERS` 要求 owner 批——机器人不在
+  bypass 里，碰这些路径的合并请求仍会被 `405` 挡掉。`main` 只有 owner 能直接推送；其他身份
+  仍然要走 PR。
 - **部署**：仓库主人在宿主机上执行（`deploy/update.sh`，或重启 unit）。容器里的实例能改代码，
   但改不动正在跑它的那台机器——否则它就等于能改监管自己的程序。
 - **规则挡的是分支，不是权限**：推 `main` 会以 `repository rule violations` 被拒，那不是 token
